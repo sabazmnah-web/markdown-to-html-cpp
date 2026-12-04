@@ -31,35 +31,6 @@ bool starts_with(const std::string& s, const std::string& prefix) {
     return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
 }
 
-bool is_horizontal_rule(const std::string& trimmed_line) {
-    if (trimmed_line.size() < 3) {
-        return false;
-    }
-    char marker = trimmed_line[0];
-    if (marker != '-' && marker != '*' && marker != '_') {
-        return false;
-    }
-    size_t count = 0;
-    for (char c : trimmed_line) {
-        if (c == marker) {
-            ++count;
-        } else if (!std::isspace(static_cast<unsigned char>(c))) {
-            return false;
-        }
-    }
-    return count >= 3;
-}
-
-bool is_blockquote(const std::string& trimmed_line, std::string& quote_text) {
-    if (!trimmed_line.empty() && trimmed_line[0] == '>') {
-        quote_text = (trimmed_line.size() > 1 && trimmed_line[1] == ' ')
-                         ? trimmed_line.substr(2)
-                         : trimmed_line.substr(1);
-        return true;
-    }
-    return false;
-}
-
 bool is_unordered_item(const std::string& line, std::string& item_text) {
     std::string t = trim_left(line);
     if (t.size() >= 2 && (t[0] == '-' || t[0] == '*' || t[0] == '+') && t[1] == ' ') {
@@ -119,7 +90,6 @@ std::string parse_inline(const std::string& text) {
     const size_t n = text.size();
 
     while (i < n) {
-        // Inline code: `code`
         if (text[i] == '`') {
             size_t end = text.find('`', i + 1);
             if (end != std::string::npos) {
@@ -129,7 +99,6 @@ std::string parse_inline(const std::string& text) {
             }
         }
 
-        // Link: [label](url)
         if (text[i] == '[') {
             size_t close_bracket = text.find(']', i + 1);
             if (close_bracket != std::string::npos &&
@@ -145,7 +114,6 @@ std::string parse_inline(const std::string& text) {
             }
         }
 
-        // Bold: **text** or __text__
         if (i + 1 < n &&
             ((text[i] == '*' && text[i + 1] == '*') || (text[i] == '_' && text[i + 1] == '_'))) {
             std::string delim = text.substr(i, 2);
@@ -157,7 +125,6 @@ std::string parse_inline(const std::string& text) {
             }
         }
 
-        // Italic: *text* or _text_
         if (text[i] == '*' || text[i] == '_') {
             char delim = text[i];
             size_t end = text.find(delim, i + 1);
@@ -183,7 +150,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
     bool in_code_block = false;
     bool in_ul = false;
     bool in_ol = false;
-    bool in_blockquote = false;
     std::vector<std::string> paragraph_lines;
 
     auto flush_paragraph = [&]() {
@@ -209,13 +175,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
         }
     };
 
-    auto close_blockquote = [&]() {
-        if (in_blockquote) {
-            html << "</blockquote>\n";
-            in_blockquote = false;
-        }
-    };
-
     while (std::getline(iss, line)) {
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
@@ -223,11 +182,9 @@ std::string convert_markdown_to_html(const std::string& markdown) {
 
         std::string trimmed = trim_left(line);
 
-        // Fenced code blocks ```
         if (starts_with(trimmed, "```")) {
             flush_paragraph();
             close_lists();
-            close_blockquote();
             if (!in_code_block) {
                 std::string lang = trim_right(trimmed.substr(3));
                 in_code_block = true;
@@ -248,39 +205,12 @@ std::string convert_markdown_to_html(const std::string& markdown) {
             continue;
         }
 
-        // Blank line
         if (trim_right(trimmed).empty()) {
             flush_paragraph();
             close_lists();
-            close_blockquote();
             continue;
         }
 
-        // Horizontal rule (---, ***, ___)
-        if (is_horizontal_rule(trim_right(trimmed))) {
-            flush_paragraph();
-            close_lists();
-            close_blockquote();
-            html << "<hr>\n";
-            continue;
-        }
-
-        // Blockquote (>)
-        std::string quote_text;
-        if (is_blockquote(trimmed, quote_text)) {
-            flush_paragraph();
-            close_lists();
-            if (!in_blockquote) {
-                html << "<blockquote>\n";
-                in_blockquote = true;
-            }
-            html << "  <p>" << parse_inline(quote_text) << "</p>\n";
-            continue;
-        } else {
-            close_blockquote();
-        }
-
-        // Headings (# to ######)
         std::string heading_content;
         int level = heading_level(trimmed, heading_content);
         if (level > 0) {
@@ -290,7 +220,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
             continue;
         }
 
-        // Unordered list items
         std::string item_text;
         if (is_unordered_item(line, item_text)) {
             flush_paragraph();
@@ -306,7 +235,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
             continue;
         }
 
-        // Ordered list items
         if (is_ordered_item(line, item_text)) {
             flush_paragraph();
             if (in_ul) {
@@ -321,7 +249,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
             continue;
         }
 
-        // Regular paragraph line
         close_lists();
         paragraph_lines.push_back(line);
     }
@@ -331,7 +258,6 @@ std::string convert_markdown_to_html(const std::string& markdown) {
     }
     flush_paragraph();
     close_lists();
-    close_blockquote();
 
     return html.str();
 }
