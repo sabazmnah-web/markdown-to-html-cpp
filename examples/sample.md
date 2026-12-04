@@ -1,26 +1,12 @@
-# markdown-to-html-cpp
+# Sample Heading
 
-A lightweight **C++17** Markdown-to-HTML converter with *inline formatting*, `code`, and [GitHub](https://github.com).
+This is a **bold** and *italic* paragraph with `inline code` and a [link](https://example.com).
 
-> Clean, dependency-free C++17 parsing for everyday Markdown.
+- Item one
+- Item two
 
----
-
-## Checklist
-
-- Headings (`#` to `######`)
-- Unordered and ordered lists
-- Fenced code blocks with language classes
-
-1. Create repository `markdown-to-html-cpp`
-2. Upload project files
-3. Build with CMake
+1. First
+2. Second
 
 ```cpp
-#include "md2html.hpp"
-#include <iostream>
-
-int main() {
-    std::cout << md2html::convert_markdown_to_html("# Hello\n");
-    return 0;
-}
+int main() { return 0; }
